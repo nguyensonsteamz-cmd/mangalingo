@@ -242,6 +242,10 @@ const SURFACE_KEYS = ['--ml-bg', '--ml-surface', '--ml-elevated', '--ml-border']
 /** Applies theme + vars to a page's <html> (side panel, options). */
 export function applyPageTheme(s: Settings, surface: 'sidebar' | 'page') {
   const root = document.documentElement;
+  // the Web Reader's sidebar follows the phone's light / dark mode, not the app's own theme or a custom sidebar colour
+  if (root.dataset.readerSidebar === '1') {
+    s = { ...s, appearance: { ...s.appearance, theme: 'system' }, sidebar: { ...s.sidebar, theme: 'follow', background: '' } };
+  }
   const pageTheme = resolveTheme(s.appearance.theme, prefersDark());
   const sb = surface === 'sidebar' ? sidebarSurface(s, pageTheme) : { theme: pageTheme, vars: {} as Record<string, string> };
   root.dataset.theme = sb.theme;
@@ -250,4 +254,21 @@ export function applyPageTheme(s: Settings, surface: 'sidebar' | 'page') {
   else delete root.dataset.glass;
   for (const k of SURFACE_KEYS) root.style.removeProperty(k);
   for (const [k, v] of Object.entries({ ...themeVars(s, surface), ...sb.vars })) root.style.setProperty(k, v);
+  if (root.dataset.app === 'mobile') cacheBootTheme(root);
+}
+
+/** The iPhone/Android app remembers what it painted last, so the next launch starts in the same theme (see the boot script in mobile/index.html). */
+function cacheBootTheme(root: HTMLElement) {
+  try {
+    const vars: Record<string, string> = {};
+    for (let i = 0; i < root.style.length; i++) {
+      const k = root.style.item(i);
+      if (k.startsWith('--ml-')) vars[k] = root.style.getPropertyValue(k);
+    }
+    const data: Record<string, string> = { theme: root.dataset.theme ?? 'dark', bg: root.dataset.bg ?? '' };
+    if (root.dataset.glass) data.glass = root.dataset.glass;
+    localStorage.setItem('ml:boot', JSON.stringify({ data, vars }));
+  } catch {
+    /* storage unavailable: the next start just shows the default for a moment */
+  }
 }

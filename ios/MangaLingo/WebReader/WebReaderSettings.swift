@@ -108,17 +108,12 @@ final class WebReaderSettings: ObservableObject {
     }
 
     var isLight: Bool {
-        if let p = appPalette { return p["light"] == "1" }
-        return theme == .light || (theme == .system && systemLight)
+        // the Reader follows the phone (light / dark), not the app's own theme
+        return systemLight
     }
     /// nil = follow the phone
     var scheme: ColorScheme? {
-        if appPalette != nil { return isLight ? .light : .dark }
-        switch theme {
-        case .system: return nil
-        case .light: return .light
-        case .dark: return .dark
-        }
+        nil
     }
 
     /// Sent to `window.__mlr.configure(...)` in the page.
@@ -134,7 +129,7 @@ final class WebReaderSettings: ObservableObject {
             "blockAds": blockAds,
             "theme": isLight ? "light" : "dark",
             "speaker": popupSpeaker,
-            "palette": appPalette.map { p in p.filter { $0.key != "light" } as Any } ?? NSNull(),
+            "palette": NSNull(), // the Reader uses the phone's light / dark, not the app's colours
         ]
     }
 }

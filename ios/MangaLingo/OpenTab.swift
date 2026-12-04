@@ -10,8 +10,22 @@ extension Notification.Name {
 /// it also works when the tap launched the app from scratch.
 enum OpenTab {
     static var pending: String?
+    /// the pairing link of the notebook sync (a QR code opened with the Camera): the key and, rarely, a custom relay host
+    static var pendingSync: (key: String, host: String)?
 
     static func handle(_ url: URL) {
+        if url.scheme == "lingolens", url.host == "sync" {
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            let key = items.first(where: { $0.name == "k" })?.value ?? ""
+            let host = items.first(where: { $0.name == "h" })?.value ?? ""
+            // only plain characters ever reach the page script
+            guard key.range(of: "^[A-Za-z0-9_-]{40,50}$", options: .regularExpression) != nil,
+                  host.isEmpty || (WidgetSyncCode.validHost(host) && host.range(of: "^[A-Za-z0-9.-]+$", options: .regularExpression) != nil) else { return }
+            pendingSync = (key, host)
+            pending = "vocab"
+            NotificationCenter.default.post(name: .mlOpenTab, object: nil)
+            return
+        }
         guard url.scheme == "lingolens", let tab = url.host, ["home", "lookup", "vocab", "settings"].contains(tab) else { return }
         pending = tab
         NotificationCenter.default.post(name: .mlOpenTab, object: nil)
@@ -21,6 +35,11 @@ enum OpenTab {
     static func takeScript() -> String? {
         guard let tab = pending else { return nil }
         pending = nil
-        return "(function(){ if (location.hash === '#\(tab)') location.hash = '#home'; location.hash = '#\(tab)'; })();"
+        var js = "(function(){ if (location.hash === '#\(tab)') location.hash = '#home'; location.hash = '#\(tab)'; })();"
+        if let s = pendingSync {
+            pendingSync = nil
+            js += "window.__mlPendingSync = {k: '\(s.key)', h: '\(s.host)'}; window.dispatchEvent(new Event('ml-sync-link'));"
+        }
+        return js
     }
 }

@@ -7,6 +7,9 @@ import { headerIndex, parseCsv, toCsv } from '@/shared/csv';
 import { QuotaError, type KV } from './kv';
 
 export const VOCAB_KEY = 'vocab:v1';
+/** lemma -> when it was deleted: lets the sync tell "deleted here" from "never had it" */
+export const TOMB_KEY = 'vocab:tombs:v1';
+const TOMB_KEEP_MS = 180 * 24 * 3600 * 1000;
 export const MAX_VOCAB = 20_000;
 
 export type VocabInput = Omit<VocabEntry, 'id' | 'createdAt' | 'updatedAt' | 'status'> & { status?: LearningStatus };
@@ -91,6 +94,27 @@ export class VocabStore {
     }
   }
 
+  async tombs(): Promise<Record<string, number>> {
+    return (await this.kv.get<Record<string, number>>(TOMB_KEY)) ?? {};
+  }
+
+  private async addTombs(lemmas: string[]) {
+    if (!lemmas.length) return;
+    const t = await this.tombs();
+    const now = Date.now();
+    for (const l of lemmas) t[l] = now;
+    for (const [l, at] of Object.entries(t)) if (now - at > TOMB_KEEP_MS) delete t[l];
+    await this.kv.set({ [TOMB_KEY]: t }).catch(() => {});
+  }
+
+  /** The sync's result: the merged list and deletions replace the stored ones (nothing else is touched). */
+  async replaceAll(entries: VocabEntry[], tombs: Record<string, number>): Promise<void> {
+    const map: Record<string, VocabEntry> = {};
+    for (const e of entries) map[e.id] = e;
+    await this.kv.set({ [TOMB_KEY]: tombs }).catch(() => {});
+    await this.write(map);
+  }
+
   async list(): Promise<VocabEntry[]> {
     return Object.values(await this.read());
   }
@@ -129,6 +153,7 @@ export class VocabStore {
     const next = sanitizeEntry({ ...cur, ...patch, updatedAt: Date.now() })!;
     map[id] = next;
     await this.write(map);
+    if (next.lemma !== cur.lemma) await this.addTombs([cur.lemma]); // the old spelling is gone on the other devices too
     return next;
   }
 
@@ -138,12 +163,16 @@ export class VocabStore {
 
   async remove(id: string): Promise<void> {
     const map = await this.read();
+    const lemma = map[id]?.lemma;
     delete map[id];
     await this.write(map);
+    if (lemma) await this.addTombs([lemma]);
   }
 
   async clear(): Promise<void> {
+    const lemmas = (await this.list()).map((e) => e.lemma);
     await this.kv.remove(VOCAB_KEY);
+    await this.addTombs(lemmas);
   }
 
   async exportJson(): Promise<string> {

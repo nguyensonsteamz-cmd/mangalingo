@@ -31,13 +31,16 @@ export function useSettings(surface: 'sidebar' | 'page') {
   }, [settings.reading.speechRate]);
 
   useEffect(() => {
+    // Not before the saved settings are read: the defaults are dark and would flash for a moment (the page's boot script already
+    // painted the last theme from the cache).
+    if (!loaded) return;
     applyPageTheme(settings, surface);
     if (settings.appearance.theme !== 'system') return;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const on = () => applyPageTheme(settings, surface);
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
-  }, [settings, surface]);
+  }, [settings, surface, loaded]);
 
   const update = useCallback((patch: DeepPartial<Settings>) => {
     setSettings((cur) => mergeSettings(cur, patch));

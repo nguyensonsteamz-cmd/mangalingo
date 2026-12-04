@@ -24,7 +24,6 @@ const SIDEBAR_KEY = 'sidebar:current';
 type Entry = { text: string; context?: string; result?: LookupResult; error?: string; loading: boolean; source?: { url?: string; title?: string } };
 
 /** Chrome's on-device Translator API (absent e.g. in the Android app's WebView). */
-const hasTranslator = typeof (globalThis as { Translator?: unknown }).Translator !== 'undefined';
 /** Running inside the phone app (iPhone / Android) rather than the Chrome side panel. */
 const IN_APP = !!(globalThis as { MangaLingoPlatform?: string; MangaLingoNative?: unknown }).MangaLingoPlatform || !!(globalThis as { MangaLingoNative?: unknown }).MangaLingoNative;
 
@@ -164,10 +163,6 @@ export function SidePanel({ topBar }: { topBar?: ReactNode } = {}) {
           <IconLogo size={38} />
           <div className="min-w-0 flex-1">
             <div className="text-[15px] font-bold leading-tight tracking-tight text-text">LingoLens</div>
-            <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] leading-tight text-muted">
-              <span className={cx('h-1.5 w-1.5 rounded-full', s.reading.translationMode === 'machine' && hasTranslator ? 'bg-ok' : 'bg-accent')} />
-              {s.reading.translationMode === 'machine' && hasTranslator ? 'Dịch máy · chạy trên máy' : 'Từ điển · chạy trên máy'}
-            </div>
           </div>
           <IconButton label="Sổ từ" onClick={() => setTab('saved')} active={tab === 'saved'} data-ml-notes-open="">
             <span aria-hidden="true">✏️</span>

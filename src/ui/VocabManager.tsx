@@ -11,6 +11,7 @@ import { IconBook, IconDownload, IconEdit, IconSearch, IconTrash, IconUpload, Ic
 import { download, stamp } from './hooks';
 import { canSpeak, speak } from './speech';
 import { AddWordForm } from './AddWordForm';
+import { SyncPanel } from './SyncPanel';
 import { lookupWord } from './vocab-enrich';
 import { POS_VI } from './views';
 import { posChipClass } from './pos-colors';
@@ -102,6 +103,7 @@ export function VocabManager({ compact }: { compact?: boolean }) {
           { value: 'known', label: `Đã thuộc ${counts.known}` },
         ]}
       />
+      <SyncPanel />
       <div className="flex flex-wrap items-center gap-1.5">
         <Button size="sm" onClick={async () => download(`mangalingo-vocab-${stamp()}.json`, await vocabStore.exportJson(), 'application/json')} disabled={!list.length}>
           <IconDownload size={14} /> JSON

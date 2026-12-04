@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>LingoLens</title>
+    <script>
+      // Paint the last used theme before the first frame (the saved settings load a moment later).
+      try {
+        var b = JSON.parse(localStorage.getItem('ml:boot') || 'null');
+        if (b && b.data) {
+          var r = document.documentElement;
+          for (var k in b.data) r.setAttribute('data-' + k, b.data[k]);
+          for (var v in b.vars) r.style.setProperty(v, b.vars[v]);
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

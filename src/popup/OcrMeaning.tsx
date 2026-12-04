@@ -143,9 +143,6 @@ export function OcrMeaning({ text, s }: { text: string; s: Settings }) {
                           <span className="text-[14px] font-bold text-text" data-ml-ocr-word-vi="">
                             {mtWords[w]}
                           </span>
-                          <span className="ml-1.5 rounded bg-warn/15 px-1 align-middle text-[10px] font-semibold text-warn" title="Từ điển chưa có nghĩa tiếng Việt – dịch bằng Chrome">
-                            dịch máy
-                          </span>
                           {r?.found && meaning && <span className="mt-0.5 block text-[11.5px] italic text-muted">{meaning}</span>}
                         </>
                       ) : !r || !r.found ? (

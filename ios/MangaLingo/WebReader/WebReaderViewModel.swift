@@ -76,19 +76,27 @@ final class WebReaderViewModel: ObservableObject {
     }
     @Published var sidebarOpen = false
     /// "Ẩn giao diện": the address bar and the bottom bars are hidden, only the tools handle stays (full-screen reading)
-    @Published var hudHidden = false
+    @Published var hudHidden = false {
+        didSet { if !hudHidden { quickFloating = false } }
+    }
     /// bumped to put the cursor in the quick translate field
     @Published var quickFocusRequest = 0
+    /// With the HUD hidden: only the translate field slides up from the bottom edge (the bars stay hidden).
+    @Published var quickFloating = false
 
     /// "Dịch" in the tools drawer: shows the field where the user types a word or a sentence to translate (or hides it again).
+    /// With the HUD hidden only that field slides up / down; the address bar and the bottom bars stay hidden.
     func toggleQuickTranslate() {
+        if hudHidden {
+            quickFloating.toggle()
+            return
+        }
         let s = WebReaderSettings.shared
-        if s.showQuickBar && !hudHidden {
+        if s.showQuickBar {
             s.showQuickBar = false
             return
         }
         s.showQuickBar = true
-        hudHidden = false // the field sits in the bottom bar
         quickFocusRequest += 1
     }
     /// "pick an image" mode of the OCR

@@ -96,7 +96,7 @@ struct ReaderToolsDrawer: View {
 
     private var tools: [Tool] {
         [
-            Tool(id: "type", symbol: "character.cursor.ibeam", label: "Dịch", active: settings.showQuickBar && !model.hudHidden) { model.toggleQuickTranslate() },
+            Tool(id: "type", symbol: "character.cursor.ibeam", label: "Dịch", active: model.hudHidden ? model.quickFloating : settings.showQuickBar) { model.toggleQuickTranslate() },
             Tool(id: "img", symbol: "photo", label: "Quét ảnh", active: model.ocrMode) { model.toggleOCR() },
             Tool(id: "region", symbol: "rectangle.dashed", label: "Quét vùng", active: model.regionMode) { model.startRegion() },
             Tool(id: "screen", symbol: "text.viewfinder", label: "Màn hình") { model.scanScreen() },

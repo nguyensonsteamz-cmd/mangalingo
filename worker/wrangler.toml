@@ -1,0 +1,9 @@
+name = "lingolens-sync"
+main = "index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+# KV namespace holding the encrypted files. `wrangler kv namespace create SYNC` prints the id: put it here.
+[[kv_namespaces]]
+binding = "SYNC"
+id = "1fcb7db3a91c44a398456940321a2faf"

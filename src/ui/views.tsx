@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 import type { Chunk, ContextNote, GrammarReport, Pos, Sense, SourceInfo, VocabHint, WordLookup } from '@/shared/types';
 import type { Settings } from '@/shared/settings';
 import { Badge, Notice, SectionTitle, Spinner, cx } from './components';
-import { useMt } from './useMt';
+import { useActiveTranslator, useMt } from './useMt';
 import { asSentence, relevantExamples } from './examples';
 
 export const POS_VI: Record<Pos, string> = {
@@ -128,7 +128,8 @@ function MtWordMeaning({ r, s, hasEnglish, noDict, secondary = false }: { r: Wor
   // Translate the word as written (keeps plural/tense), falling back to the base form.
   // lower case: a capitalised lone word reads like an exclamation to the translator ("You" → "Mày!")
   const word = (r.found ? r.query.trim() || r.lemma : r.query).toLowerCase();
-  const mt = useMt(r.found ? word : undefined, s);
+  // the cross-check line (secondary) is an extra: with Google Translate selected it is not requested by itself (burst of requests)
+  const mt = useMt(r.found ? word : undefined, s, false, { optional: secondary });
   const vi = mt ? mt.charAt(0).toLowerCase() + mt.slice(1) : mt;
   if (secondary) {
     // cross-check line under the dictionary meanings: nothing while pending / when it only repeats them
@@ -136,7 +137,6 @@ function MtWordMeaning({ r, s, hasEnglish, noDict, secondary = false }: { r: Wor
     if (!vi || vi.trim().toLowerCase() === word.toLowerCase() || known.includes(vi.trim().toLowerCase())) return null;
     return (
       <div className="mt-2 text-[12.5px] text-muted" data-ml-word-mt="">
-        <span className="mr-1.5 rounded bg-accent/15 px-1 text-[10px] font-semibold text-accent" title="Dịch máy từng từ, không có ngữ cảnh – chỉ để đối chiếu">dịch máy</span>
         {vi}
       </div>
     );
@@ -153,9 +153,6 @@ function MtWordMeaning({ r, s, hasEnglish, noDict, secondary = false }: { r: Wor
       <div className="ml-card rounded-xl border border-accent/25 border-l-[4px] border-l-accent bg-accent/[0.07] px-3 py-2 hover:border-accent/50" data-ml-word-mt="">
         <div className="mb-0.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-accent">
           <span className="h-1.5 w-1.5 rounded-full bg-accent" /> Nghĩa
-          <span className="rounded bg-accent/15 px-1 text-[10px] font-semibold normal-case tracking-normal text-accent" title="Dịch máy – chạy trên máy của bạn">
-            dịch máy
-          </span>
         </div>
         <div className="ml-tr text-[1.1em] font-bold text-text">{vi}</div>
       </div>
@@ -172,11 +169,19 @@ function MtWordMeaning({ r, s, hasEnglish, noDict, secondary = false }: { r: Wor
 /** Vietnamese machine translation of one English definition (only for words without Vietnamese data). */
 /** One example sentence with its Vietnamese translation under it. */
 export function ExampleLine({ text, s }: { text: string; s: Settings }) {
-  const vi = useMt(asSentence(text), s, true);
+  // With Google Translate selected an example is translated only when tapped: a list of examples would be a burst of requests
+  const [asked, setAsked] = useState(false);
+  const tr = useActiveTranslator();
+  const vi = useMt(asSentence(text), s, true, { optional: true, force: asked });
   return (
     <li className="ml-glass-card rounded-xl border-l-[3px] border-l-accent/50 px-2.5 py-1.5 text-[13px] text-text" data-ml-example="">
       <span className="block italic">{text}</span>
       {vi && <span className="mt-0.5 block text-[12.5px] text-muted" data-ml-example-vi="">→ {vi}</span>}
+      {!vi && tr.google && !asked && s.reading.targetLanguage !== 'en' && (
+        <button type="button" className="ml-focus mt-0.5 text-[11.5px] text-accent" onClick={() => setAsked(true)} data-ml-example-translate="">
+          Dịch câu này
+        </button>
+      )}
     </li>
   );
 }
@@ -582,7 +587,8 @@ export function VocabHints({ items, onLookup, onSave, saved, s }: { items: Vocab
 function VocabRow({ v, s, onLookup, onSave, saved }: { v: VocabHint; s?: Settings; onLookup?: (t: string) => void; onSave?: (v: VocabHint) => void; saved?: Set<string> }) {
   // lower case: a capitalised lone word reads like an exclamation to the translator ("You" → "Mày!")
   const asked = s ? v.word.toLowerCase() : undefined;
-  const mt = useMt(asked, s ?? ({ reading: { translationMode: 'dictionary' } } as Settings));
+  // a word that already has a dictionary meaning is only cross-checked: with Google Translate selected that extra request is not sent
+  const mt = useMt(asked, s ?? ({ reading: { translationMode: 'dictionary' } } as Settings), false, { optional: !!v.vi });
   const mtVi = asked && mt && mt.trim().toLowerCase() !== asked ? mt.charAt(0).toLowerCase() + mt.slice(1) : undefined;
   const vi = v.vi ?? mtVi;
   return (
@@ -596,8 +602,8 @@ function VocabRow({ v, s, onLookup, onSave, saved }: { v: VocabHint; s?: Setting
           {vi ? (
             <>
               {vi}
-              {!v.vi && <span className="ml-1.5 rounded bg-accent/15 px-1 text-[10px] font-semibold text-accent">dịch máy</span>}
-              {mtVi && v.vi && !v.vi.toLowerCase().includes(mtVi.trim().toLowerCase()) && <div className="text-[11.5px] text-subtle">Dịch máy: {mtVi}</div>}
+             
+              {mtVi && v.vi && !v.vi.toLowerCase().includes(mtVi.trim().toLowerCase()) && <div className="text-[11.5px] text-subtle">{mtVi}</div>}
             </>
           ) : asked && mt === undefined ? (
             <span className="inline-flex items-center gap-1.5"><Spinner /> Đang dịch…</span>

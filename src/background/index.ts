@@ -18,10 +18,14 @@ import { OcrService } from './ocr-service';
 import { SidebarState } from './sidebar';
 import { createRouter } from './router';
 import { UsageService } from '@/modules/usage';
+import { VocabStore } from '@/storage/vocab-store';
+import { startVocabSync } from '@/modules/sync';
 
 const kv = chromeLocal();
 const settings = new SettingsStore(kv);
 const ocrCache = new OcrCache(kv);
+// notebook sync with the other devices that share the sync code (off until a code is entered); no account, no login
+startVocabSync(kv, new VocabStore(kv, () => ocrCache.evictOldest(60)));
 
 const loader = async (path: string) => {
   const res = await fetch(chrome.runtime.getURL(`data/${path}`));

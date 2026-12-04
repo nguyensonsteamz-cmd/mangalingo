@@ -16,7 +16,14 @@ import WebKit
 ///   {cmd: "githubStart"} → {userCode, verifyUrl, deviceCode, interval, expiresIn}; {cmd: "githubPoll", deviceCode} → {status: pending|ok}
 ///   {cmd: "widgetConfigure", repo, token} / {cmd: "widgetDisconnect"} → the encrypted GitHub sync
 struct WebContainer: UIViewRepresentable {
-    static let background = UIColor(red: 16 / 255, green: 18 / 255, blue: 24 / 255, alpha: 1)
+    /// Behind the page while it loads: the colour of the theme the app had last time (sent by the page as `appTheme`), dark the very first time.
+    static var background: UIColor {
+        if let v = WebReaderSettings.shared.appPalette?["bg"] {
+            let n = v.split(separator: " ").compactMap { Double($0) }
+            if n.count == 3 { return UIColor(red: n[0] / 255, green: n[1] / 255, blue: n[2] / 255, alpha: 1) }
+        }
+        return UIColor(red: 16 / 255, green: 18 / 255, blue: 24 / 255, alpha: 1)
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -172,6 +179,14 @@ struct WebContainer: UIViewRepresentable {
                     replyHandler(nil, error)
                 } else {
                     replyHandler(WidgetSync.status(), nil)
+                }
+            case "widgetRelay":
+                // the notebook sync code (Cloudflare relay, no login): the widget reads and the app writes the same relay; null = sync switched off
+                if let text = body["code"] as? String, !text.isEmpty {
+                    if let error = WidgetSync.configureRelay(code: text) { replyHandler(nil, error) } else { replyHandler(true, nil) }
+                } else {
+                    if WidgetSync.code?.relay == true { WidgetSync.disconnect() }
+                    replyHandler(true, nil)
                 }
             case "widgetDisconnect":
                 WidgetSync.disconnect()

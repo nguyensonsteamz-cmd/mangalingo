@@ -11,15 +11,24 @@ import Foundation
 
 /// Pasted into the widget once: where the encrypted list lives, and the key to open it. Contains no GitHub token.
 struct WidgetSyncCode: Equatable {
-    var repo: String // "owner/name"
+    /// "owner/name" for the GitHub sync (LL1), or the relay's host name "xxx.workers.dev" for the Cloudflare relay (LL2: no login at all)
+    var repo: String
     var key: Data // 32 bytes
 
-    var string: String { "LL1~\(repo)~\(WidgetSyncCode.b64url(key))" }
+    var relay: Bool { !repo.contains("/") }
+    var string: String { "\(relay ? "LL2" : "LL1")~\(repo)~\(WidgetSyncCode.b64url(key))" }
 
     static func parse(_ text: String) -> WidgetSyncCode? {
         let parts = text.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "~", omittingEmptySubsequences: false).map(String.init)
-        guard parts.count == 3, parts[0] == "LL1", validRepo(parts[1]), let key = fromB64url(parts[2]), key.count == 32 else { return nil }
-        return WidgetSyncCode(repo: parts[1], key: key)
+        guard parts.count == 3, let key = fromB64url(parts[2]), key.count == 32 else { return nil }
+        if parts[0] == "LL1", validRepo(parts[1]) { return WidgetSyncCode(repo: parts[1], key: key) }
+        if parts[0] == "LL2", validHost(parts[1]) { return WidgetSyncCode(repo: parts[1].lowercased(), key: key) }
+        return nil
+    }
+
+    static func validHost(_ s: String) -> Bool {
+        let ok = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.")
+        return s.count <= 100 && s.contains(".") && !s.hasPrefix(".") && !s.hasSuffix(".") && !s.contains("..") && s.unicodeScalars.allSatisfy { ok.contains($0) }
     }
 
     static func validRepo(_ s: String) -> Bool {
@@ -44,9 +53,12 @@ enum WidgetCloudError: Error, CustomStringConvertible {
     case http(Int)
     case format
     case crypto
+    case relay(Int)
 
     var description: String {
         switch self {
+        case .relay(let c) where c == 404: return "Chưa có dữ liệu trên máy chủ đồng bộ. Mở app LingoLens để đồng bộ lần đầu."
+        case .relay(let c): return "Máy chủ đồng bộ trả lỗi \(c)."
         case .badRepo: return "Tên repo không hợp lệ (dạng chu-so-huu/ten-repo)."
         case .http(let c) where c == 401: return "GitHub từ chối (401): quyền GitHub của app đã hết hiệu lực. Bấm “Đăng nhập lại GitHub”."
         case .http(let c) where c == 403: return "GitHub từ chối (403): tài khoản không có quyền ghi vào repo. Bấm “Đăng nhập lại GitHub”."
@@ -81,6 +93,18 @@ enum WidgetCrypto {
     }
 }
 
+/// The Cloudflare relay (worker/index.js): the address of the widget's file and the write token are derived from the key, exactly as in
+/// src/modules/sync/code.ts (keep both in step). The relay holds only ciphertext.
+enum SyncRelay {
+    private static func hex(_ s: String) -> String { SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined() }
+    static func widgetId(_ key: Data) -> String { String(hex("lingolens/w/" + WidgetSyncCode.b64url(key)).prefix(32)) }
+    static func token(_ key: Data) -> String { hex("lingolens/t/" + WidgetSyncCode.b64url(key)) }
+    static func url(_ code: WidgetSyncCode, _ id: String) throws -> URL {
+        guard let u = URL(string: "https://\(code.repo)/v1/\(id)") else { throw WidgetCloudError.badRepo }
+        return u
+    }
+}
+
 enum WidgetCloud {
     static let path = "lingolens-words.json"
 
@@ -91,6 +115,14 @@ enum WidgetCloud {
 
     /// Widget side: reads the public file (no token) and decrypts it.
     static func fetch(_ code: WidgetSyncCode, timeout: TimeInterval = 15) async throws -> WidgetSnapshot {
+        if code.relay {
+            var req = URLRequest(url: try SyncRelay.url(code, SyncRelay.widgetId(code.key)), cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: timeout)
+            req.setValue("LingoLens-widget", forHTTPHeaderField: "User-Agent")
+            let (data, resp) = try await URLSession.shared.data(for: req)
+            let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200 else { throw WidgetCloudError.relay(status) }
+            return try WidgetCrypto.open(data, key: code.key)
+        }
         // GitHub answers unauthenticated reads with "Cache-Control: public, max-age=60": without a fresh query the widget, asked to reload
         // right after the app uploaded, got the PREVIOUS list from a shared cache and kept it for hours. A changing query asks for the
         // current file (the request is the same single read; nothing is retried).
@@ -109,6 +141,18 @@ enum WidgetCloud {
 
     /// App side: encrypts and writes the file (creating it the first time). Needs the GitHub token of the app.
     static func push(_ snapshot: WidgetSnapshot, code: WidgetSyncCode, token: String) async throws {
+        if code.relay {
+            var put = URLRequest(url: try SyncRelay.url(code, SyncRelay.widgetId(code.key)), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+            put.httpMethod = "PUT"
+            put.setValue(SyncRelay.token(code.key), forHTTPHeaderField: "X-Token")
+            put.setValue("text/plain", forHTTPHeaderField: "Content-Type")
+            put.setValue("LingoLens-app", forHTTPHeaderField: "User-Agent")
+            put.httpBody = try WidgetCrypto.seal(snapshot, key: code.key)
+            let (_, resp) = try await URLSession.shared.data(for: put)
+            let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200 else { throw WidgetCloudError.relay(status) }
+            return
+        }
         let url = try contentsURL(code.repo)
         let body = try WidgetCrypto.seal(snapshot, key: code.key)
 

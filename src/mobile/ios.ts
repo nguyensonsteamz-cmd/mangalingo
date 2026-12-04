@@ -133,6 +133,13 @@ export async function githubPoll(deviceCode: string): Promise<'pending' | 'ok'> 
   }
 }
 
+/** Gives the widget (native side) the notebook sync code, or removes it (null): the widget then reads the same relay, without any login. */
+export async function widgetRelay(code: string | null): Promise<void> {
+  const h = handler();
+  if (!h) return;
+  await h.postMessage({ cmd: 'widgetRelay', code }).catch(() => {});
+}
+
 export async function widgetDisconnect(): Promise<WidgetStatus | null> {
   const h = handler();
   if (!h) return null;

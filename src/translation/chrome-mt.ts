@@ -18,9 +18,10 @@ let googleOn: { t: number; mode: GoogleMode } | null = null;
 /** Is Google Translate (web) selected? Cached briefly; asked from the background / in-app router. */
 export async function googleMode(): Promise<GoogleMode> {
   if (googleOn && Date.now() - googleOn.t < 2000) return googleOn.mode;
+  // A failed read keeps the last known choice: it must never turn into "device translator" by itself (the user chose one model for the whole app).
   const mode = await send({ type: 'usage:snapshot' }).then(
     (s): GoogleMode => (s.settings.provider === 'google-web' ? 'google-web' : null),
-    (): GoogleMode => null,
+    (): GoogleMode => googleOn?.mode ?? null,
   );
   googleOn = { t: Date.now(), mode };
   return mode;
