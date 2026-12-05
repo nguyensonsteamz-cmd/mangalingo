@@ -20,27 +20,16 @@ export interface WidgetStatus {
   group: string;
   count: number;
   text: string;
-  /** the encrypted GitHub sync is connected */
+  /** the notebook sync (relay) is connected */
   cloud: boolean;
-  repo?: string;
+  host?: string;
   /** the sync code to paste into the widget once (no token inside) */
   code?: string;
   /** result of the last upload, in words */
   last?: string;
-  /** "Sign in with GitHub" is available in this build */
-  github?: boolean;
   /** widgets of LingoLens on the Home Screen, and whether one of them holds our sync code (iOS 17+) */
   widgets?: number;
   linked?: boolean;
-}
-
-export interface GithubStart {
-  userCode: string;
-  deviceCode: string;
-  verifyUrl: string;
-  /** seconds between checks */
-  interval: number;
-  expiresIn: number;
 }
 
 export interface WidgetSyncResult {
@@ -52,7 +41,7 @@ export interface WidgetSyncResult {
 
 /**
  * Hands the saved words to the app shell: it writes them for the widget (App Group file when possible) and uploads them, encrypted, to
- * the GitHub repository when the sync is connected. Resolves when the upload is done.
+ * the sync relay when the sync is connected. Resolves when the upload is done.
  */
 export async function widgetSync(words: unknown[], order = 'random', theme = 'white', interval = 60): Promise<WidgetSyncResult> {
   const h = handler();
@@ -97,40 +86,6 @@ export async function widgetStatus(): Promise<WidgetStatus | null> {
   const h = handler();
   if (!h) return null;
   return (await h.postMessage({ cmd: 'widgetStatus' }).catch(() => null)) as WidgetStatus | null;
-}
-
-/** Connects the encrypted GitHub sync. The token goes to the Keychain and is never sent back. Rejects with a readable message. */
-export async function widgetConfigure(repo: string, token: string): Promise<WidgetStatus> {
-  const h = handler();
-  if (!h) throw new Error('Không có cầu nối với ứng dụng iPhone.');
-  try {
-    return (await h.postMessage({ cmd: 'widgetConfigure', repo, token })) as WidgetStatus;
-  } catch (e) {
-    throw new Error(String((e as Error)?.message ?? e));
-  }
-}
-
-/** Sign in with GitHub, step 1: a short code to type on github.com/login/device. Rejects with a readable message. */
-export async function githubStart(): Promise<GithubStart> {
-  const h = handler();
-  if (!h) throw new Error('Không có cầu nối với ứng dụng iPhone.');
-  try {
-    return (await h.postMessage({ cmd: 'githubStart' })) as GithubStart;
-  } catch (e) {
-    throw new Error(String((e as Error)?.message ?? e));
-  }
-}
-
-/** Step 2, repeated: 'pending' until the user has authorised on GitHub, then 'ok' (token kept in the Keychain, repository created, sync connected). */
-export async function githubPoll(deviceCode: string): Promise<'pending' | 'ok'> {
-  const h = handler();
-  if (!h) throw new Error('Không có cầu nối với ứng dụng iPhone.');
-  try {
-    const r = (await h.postMessage({ cmd: 'githubPoll', deviceCode })) as { status?: string } | null;
-    return r?.status === 'ok' ? 'ok' : 'pending';
-  } catch (e) {
-    throw new Error(String((e as Error)?.message ?? e));
-  }
 }
 
 /** Gives the widget (native side) the notebook sync code, or removes it (null): the widget then reads the same relay, without any login. */

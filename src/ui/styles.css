@@ -653,6 +653,18 @@ html[data-theme='light'][data-bg='vivid'] body {
 
 /* Phone app, edge to edge (viewport-fit=cover): content starts below the status bar / notch, a
    glass strip covers the status bar while scrolling, sticky headers stop under it. */
+/* iPhone app: no zoom / squash effects. They change the element's size while it is touched or typed into and make the layout jump. */
+html[data-app='mobile'] .ml-press,
+html[data-app='mobile'] .ml-press:hover,
+html[data-app='mobile'] .ml-press:active {
+  scale: none !important;
+  translate: none !important;
+  rotate: none !important;
+}
+html[data-app='mobile'] .ml-liquid,
+html[data-app='mobile'] .ml-ripple-wave {
+  animation: none !important;
+}
 html[data-app='mobile'] body {
   padding-top: env(safe-area-inset-top);
   min-height: 100dvh;

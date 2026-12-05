@@ -74,7 +74,7 @@ export function WidgetSettings() {
       const r = await widgetSync(widgetWords(await vocabStore.list()), getWidgetOrder(), getWidgetTheme(), getWidgetInterval());
       if (r.cloud === 'ok') setSent({ ok: true, text: 'Đã gửi cho widget: widget cập nhật trong vài giây.' });
       else if (r.cloud === 'off' && r.ok) setSent({ ok: true, text: 'Đã gửi cho widget.' });
-      else if (r.cloud === 'off') setSent({ ok: false, text: 'Widget chưa nhận được cài đặt: hãy bật “Tự cập nhật” (kết nối GitHub) ở bên dưới.' });
+      else if (r.cloud === 'off') setSent({ ok: false, text: 'Widget chưa nhận được cài đặt: hãy bật “Đồng bộ giữa các thiết bị” trong Sổ từ.' });
       else setSent({ ok: false, text: r.cloud });
     }, 400);
   };
@@ -121,7 +121,7 @@ export function WidgetSettings() {
               }}
               className={
                 'ml-press relative flex flex-col items-center gap-1 rounded-xl p-1.5 text-[11.5px] transition-transform ' +
-                (t.id === themeId ? 'scale-[1.04] bg-accent/15 ring-[3px] ring-accent' : 'opacity-80 ring-1 ring-border')
+                (t.id === themeId ? 'bg-accent/15 ring-[3px] ring-accent' : 'opacity-80 ring-1 ring-border')
               }
             >
               <span style={{ width: '100%', height: 34, borderRadius: 9, background: t.bg, border: t.border ? `1px solid ${t.border}` : '1px solid rgba(128,128,128,.25)' }} />

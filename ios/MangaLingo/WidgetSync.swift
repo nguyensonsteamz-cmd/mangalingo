@@ -3,9 +3,9 @@ import Foundation
 import Security
 import WidgetKit
 
-/// The GitHub token of the widget sync (write access to ONE repository chosen by the user). iOS Keychain, this device only; the web UI can
-/// store and delete it but never read it back.
-private enum SyncTokenStore {
+/// Keychain copies of the sync code (host + key): when the app's own data is wiped (re-install, "offload") the Keychain usually survives,
+/// and the sync reconnects by itself with the same code. This device only; the web UI can write and delete them but never read them back.
+private enum SyncKeychain {
     private static func base(_ account: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
@@ -14,7 +14,7 @@ private enum SyncTokenStore {
         ]
     }
 
-    static func get(_ account: String = "github-token") -> String? {
+    static func get(_ account: String) -> String? {
         var query = base(account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -24,7 +24,7 @@ private enum SyncTokenStore {
     }
 
     @discardableResult
-    static func set(_ value: String, _ account: String = "github-token") -> Bool {
+    static func set(_ value: String, _ account: String) -> Bool {
         remove(account)
         var query = base(account)
         query[kSecValueData as String] = Data(value.utf8)
@@ -32,15 +32,15 @@ private enum SyncTokenStore {
         return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
     }
 
-    static func remove(_ account: String = "github-token") { SecItemDelete(base(account) as CFDictionary) }
+    static func remove(_ account: String) { SecItemDelete(base(account) as CFDictionary) }
 }
 
 /// App side of the home-screen widget: hands the saved words to the widget in two ways and asks WidgetKit to reload.
 ///  1. an App Group file (only when the signature has an App Group: not with a free Apple ID);
-///  2. an encrypted file in a GitHub repository (see Shared/WidgetCloud.swift), which works with any signing.
+///  2. an encrypted file on the sync relay (see Shared/WidgetCloud.swift), which works with any signing and needs no login.
 enum WidgetSync {
     private static let defaults = UserDefaults.standard
-    private static let repoKey = "wsync.repo"
+    private static let hostKey = "wsync.repo" // the key name of the first versions is kept (it now holds the relay's host)
     private static let keyKey = "wsync.key"
     private static let lastKey = "wsync.last"
     private static let hashKey = "wsync.hash"
@@ -48,64 +48,50 @@ enum WidgetSync {
 
     // MARK: configuration
 
-    static var code: WidgetSyncCode? {
-        restoreFromKeychain()
-        guard let repo = defaults.string(forKey: repoKey), let keyText = defaults.string(forKey: keyKey), let key = Data(base64Encoded: keyText), key.count == 32 else { return nil }
-        return WidgetSyncCode(repo: repo, key: key)
-    }
-
-    /// Connects the sync: repository "owner/name" (PUBLIC) + a GitHub token with Contents read/write on that repository. A random key is
-    /// made the first time and kept afterwards (so a code already pasted into the widget keeps working). Returns an error text or nil.
-    static func configure(repo: String, token: String) -> String? {
-        let r = repo.trimmingCharacters(in: .whitespacesAndNewlines)
-        let t = token.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard WidgetSyncCode.validRepo(r) else { return WidgetCloudError.badRepo.description }
-        guard t.count >= 20 else { return "Token GitHub không hợp lệ." }
-        var key: Data? = defaults.string(forKey: keyKey).flatMap { Data(base64Encoded: $0) }
-        if key == nil || key?.count != 32 {
-            var bytes = [UInt8](repeating: 0, count: 32)
-            guard SecRandomCopyBytes(kSecRandomDefault, 32, &bytes) == errSecSuccess else { return "Không tạo được khoá ngẫu nhiên." }
-            key = Data(bytes)
+    /// Removes what the old GitHub sync left behind (its token, and a repository name where the relay's host belongs). Once per launch.
+    private static let purgedLegacy: Bool = {
+        SyncKeychain.remove("github-token")
+        if let h = defaults.string(forKey: hostKey), !WidgetSyncCode.validHost(h) {
+            for k in [hostKey, keyKey, lastKey, hashKey] { defaults.removeObject(forKey: k) }
+            SyncKeychain.remove("repo")
+            SyncKeychain.remove("key")
         }
-        guard let finalKey = key else { return "Không tạo được khoá." }
-        guard SyncTokenStore.set(t) else { return "Không lưu được token vào Keychain." }
-        defaults.set(r, forKey: repoKey)
-        defaults.set(finalKey.base64EncodedString(), forKey: keyKey)
-        // a copy next to the token: when the app's data is wiped (re-install, "offload") the Keychain usually survives, and the sync
-        // reconnects by itself with the same code instead of asking for a new GitHub login
-        SyncTokenStore.set(r, "repo")
-        SyncTokenStore.set(finalKey.base64EncodedString(), "key")
-        defaults.removeObject(forKey: hashKey) // force a first upload
-        return nil
+        return true
+    }()
+
+    static var code: WidgetSyncCode? {
+        _ = purgedLegacy
+        restoreFromKeychain()
+        guard let host = defaults.string(forKey: hostKey), WidgetSyncCode.validHost(host), let keyText = defaults.string(forKey: keyKey), let key = Data(base64Encoded: keyText), key.count == 32 else { return nil }
+        return WidgetSyncCode(host: host, key: key)
     }
 
-    /// Repository + key come back from the Keychain when the app's own data lost them (the token is still there).
+    /// Host + key come back from the Keychain when the app's own data lost them.
     private static func restoreFromKeychain() {
-        if defaults.string(forKey: repoKey) == nil, let r = SyncTokenStore.get("repo") { defaults.set(r, forKey: repoKey) }
-        if defaults.string(forKey: keyKey) == nil, let k = SyncTokenStore.get("key") { defaults.set(k, forKey: keyKey) }
-        // connections made before this version: keep the copy from now on
-        if SyncTokenStore.get("repo") == nil, let r = defaults.string(forKey: repoKey) { SyncTokenStore.set(r, "repo") }
-        if SyncTokenStore.get("key") == nil, let k = defaults.string(forKey: keyKey) { SyncTokenStore.set(k, "key") }
+        if defaults.string(forKey: hostKey) == nil, let h = SyncKeychain.get("repo"), WidgetSyncCode.validHost(h) { defaults.set(h, forKey: hostKey) }
+        if defaults.string(forKey: keyKey) == nil, let k = SyncKeychain.get("key") { defaults.set(k, forKey: keyKey) }
+        // connections made before the copy existed: keep it from now on
+        if SyncKeychain.get("repo") == nil, let h = defaults.string(forKey: hostKey), WidgetSyncCode.validHost(h) { SyncKeychain.set(h, "repo") }
+        if SyncKeychain.get("key") == nil, let k = defaults.string(forKey: keyKey) { SyncKeychain.set(k, "key") }
     }
 
-    /// The Cloudflare relay (no login, no token): the code made on the first device ("LL2~host~key"). Returns an error text or nil.
+    /// Joins the sync with the code made on the first device ("LL2~host~key"; the web page passes it after the pairing QR code was opened,
+    /// or after it was typed). Returns an error text or nil.
     static func configureRelay(code text: String) -> String? {
-        guard let c = WidgetSyncCode.parse(text), c.relay else { return "Mã đồng bộ không hợp lệ." }
+        guard let c = WidgetSyncCode.parse(text) else { return "Mã đồng bộ không hợp lệ." }
         if code == c { return nil }
-        SyncTokenStore.remove() // no GitHub token is needed any more
-        defaults.set(c.repo, forKey: repoKey)
+        defaults.set(c.host, forKey: hostKey)
         defaults.set(c.key.base64EncodedString(), forKey: keyKey)
-        SyncTokenStore.set(c.repo, "repo")
-        SyncTokenStore.set(c.key.base64EncodedString(), "key")
+        SyncKeychain.set(c.host, "repo")
+        SyncKeychain.set(c.key.base64EncodedString(), "key")
         defaults.removeObject(forKey: hashKey) // force a first upload
         return nil
     }
 
     static func disconnect() {
-        SyncTokenStore.remove()
-        SyncTokenStore.remove("repo")
-        SyncTokenStore.remove("key")
-        for k in [repoKey, keyKey, lastKey, hashKey] { defaults.removeObject(forKey: k) }
+        SyncKeychain.remove("repo")
+        SyncKeychain.remove("key")
+        for k in [hostKey, keyKey, lastKey, hashKey] { defaults.removeObject(forKey: k) }
     }
 
     // MARK: writing
@@ -129,18 +115,18 @@ enum WidgetSync {
         let groupOK = WidgetShared.write(snapshot)
         var cloud = "off"
         var uploaded = false
-        if let code = code, let token = code.relay ? "" : SyncTokenStore.get() {
+        if let code = code {
             let hash = fingerprint(parsed) + "|" + (order ?? "") + "|" + (theme ?? "") + "|" + String(interval ?? 0)
             if defaults.string(forKey: hashKey) == hash {
                 cloud = "ok" // the same list as last time: nothing to upload
             } else {
                 do {
-                    try await WidgetCloud.push(snapshot, code: code, token: token)
+                    try await WidgetCloud.push(snapshot, code: code)
                     defaults.set(hash, forKey: hashKey)
                     cloud = "ok"
                     uploaded = true
                 } catch {
-                    cloud = (error as? WidgetCloudError)?.description ?? "Không đẩy được lên GitHub: \(error.localizedDescription)"
+                    cloud = (error as? WidgetCloudError)?.description ?? "Không gửi được lên máy chủ đồng bộ: \(error.localizedDescription)"
                 }
             }
             let f = DateFormatter()
@@ -150,7 +136,7 @@ enum WidgetSync {
         }
         WidgetCenter.shared.reloadAllTimelines()
         if uploaded {
-            // GitHub may need a few seconds before every reader sees the new file: ask the widget once more a little later
+            // the file may need a few seconds before every reader sees the new version: ask the widget once more a little later
             Task {
                 try? await Task.sleep(nanoseconds: 20_000_000_000)
                 WidgetCenter.shared.reloadAllTimelines()
@@ -180,11 +166,10 @@ enum WidgetSync {
         ]
         if let c = code {
             out["cloud"] = true
-            out["repo"] = c.repo
+            out["host"] = c.host
             out["code"] = c.string
             out["last"] = defaults.string(forKey: lastKey) ?? "Chưa đồng bộ"
         }
-        out["github"] = GitHubLogin.isConfigured
         return out
     }
 

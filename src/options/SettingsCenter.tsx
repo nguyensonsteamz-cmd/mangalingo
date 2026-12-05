@@ -138,7 +138,7 @@ export function SettingsCenter({ hidden = [], topBar }: { hidden?: string[]; top
             <IconLogo size={26} />
             <div>
               <div className="text-[15px] font-semibold text-text">LingoLens</div>
-              <div className="text-[11.5px] text-subtle">Settings Center</div>
+              <div className="text-[11.5px] text-subtle">Cài đặt</div>
             </div>
           </div>
         )}
@@ -200,7 +200,7 @@ export function SettingsCenter({ hidden = [], topBar }: { hidden?: string[]; top
             {section === 'ocr' && <OcrSettings s={s} update={update} />}
             {section === 'shortcuts' && <Shortcuts s={s} update={update} />}
             {section === 'vocab' && (
-              <Page title="Sổ từ vựng" desc="Lưu trong chrome.storage.local trên máy này. Xuất ra JSON/CSV để sao lưu.">
+              <Page title="Sổ từ vựng">
                 <VocabManager />
               </Page>
             )}
@@ -296,7 +296,7 @@ function Appearance({ s, update }: { s: Settings; update: Update }) {
   const valid = /^#[0-9a-fA-F]{6}$/.test(custom);
   return (
     <Page title="Giao diện" onReset={() => update({ appearance: DEFAULT_SETTINGS.appearance })}>
-      <Field stacked label="Logo" description="Dùng trong ứng dụng, làm biểu tượng app trên điện thoại và biểu tượng tiện ích trên Chrome.">
+      <Field stacked label="Logo">
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-6" data-ml-logo-picker="">
           {LOGOS.map((l) => (
             <button
@@ -312,22 +312,24 @@ function Appearance({ s, update }: { s: Settings; update: Update }) {
           ))}
         </div>
       </Field>
-      <Field stacked label="Nền ứng dụng" description="Nền phía sau Sidebar, trang Cài đặt, popup trên thanh công cụ và ứng dụng điện thoại. Rực rỡ làm các khung kính nổi bật nhất.">
+      <Field stacked label="Nền ứng dụng">
         <Segmented value={s.appearance.background} onChange={(v) => update({ appearance: { background: v } })} options={[{ value: 'ambient', label: 'Ánh sáng dịu' }, { value: 'vivid', label: 'Rực rỡ' }, { value: 'plain', label: 'Trơn' }]} />
       </Field>
-      <Field stacked label="Màu hiệu ứng chọn" description="Màu của viên kính đánh dấu mục đang chọn: tab, nút lựa chọn, trang đang mở. “Theo màu nhấn” dùng màu nhấn của giao diện.">
+      <Field stacked label="Màu hiệu ứng chọn">
         <ColorField value={s.appearance.selectColor} onChange={(v) => update({ appearance: { selectColor: v } })} swatches={SELECT_COLORS} emptyLabel="Theo màu nhấn" />
       </Field>
       <Toggle
         label="Hiệu ứng kính (Liquid Glass)"
-        description="Popup, Sidebar và thẻ nội dung trong suốt, làm mờ nền phía sau. Tắt nếu muốn nền đặc hoặc máy chạy chậm."
+        description="Tắt nếu muốn nền đặc hoặc máy chạy chậm."
         checked={s.appearance.glass}
         onChange={(v) => update({ appearance: { glass: v } })}
       />
-      <Field label="Cỡ giao diện ứng dụng" description="Cỡ chữ và nút trong ứng dụng trên điện thoại.">
-        <Segmented value={s.appearance.uiScale} onChange={(v) => update({ appearance: { uiScale: v } })} options={[{ value: 'small', label: 'Nhỏ' }, { value: 'medium', label: 'Vừa' }, { value: 'large', label: 'Lớn' }]} />
-      </Field>
-      <Field label="Chủ đề" description="System sẽ theo cài đặt sáng/tối của hệ điều hành.">
+      {isApp() && (
+        <Field label="Cỡ giao diện ứng dụng">
+          <Segmented value={s.appearance.uiScale} onChange={(v) => update({ appearance: { uiScale: v } })} options={[{ value: 'small', label: 'Nhỏ' }, { value: 'medium', label: 'Vừa' }, { value: 'large', label: 'Lớn' }]} />
+        </Field>
+      )}
+      <Field label="Chủ đề">
         <Segmented value={s.appearance.theme} onChange={(v) => update({ appearance: { theme: v } })} options={[{ value: 'dark', label: 'Tối' }, { value: 'light', label: 'Sáng' }, { value: 'system', label: 'System' }]} />
       </Field>
       <Field label="Màu nhấn (accent)">
@@ -360,7 +362,7 @@ function Appearance({ s, update }: { s: Settings; update: Update }) {
 function PopupSettings({ s, update }: { s: Settings; update: Update }) {
   const p = s.popup;
   return (
-    <Page title="Floating Popup" desc="Popup hiển thị gần từ/câu đang đọc." onReset={() => update({ popup: DEFAULT_SETTINGS.popup })}>
+    <Page title="Floating Popup" onReset={() => update({ popup: DEFAULT_SETTINGS.popup })}>
       <Toggle label="Bật popup" description="Khi tắt, kết quả tra cứu được gửi sang Sidebar." checked={p.enabled} onChange={(v) => update({ popup: { enabled: v } })} />
       <Field label="Chiều rộng">
         <Slider value={p.width} min={300} max={600} step={10} onChange={(v) => update({ popup: { width: v } })} format={(v) => `${v}px`} />
@@ -368,18 +370,18 @@ function PopupSettings({ s, update }: { s: Settings; update: Update }) {
       <Field label="Cỡ chữ" description="0 = theo mục Chữ.">
         <Slider value={p.fontSize} min={0} max={22} onChange={(v) => update({ popup: { fontSize: v === 0 ? 0 : Math.max(11, v) } })} format={(v) => (v ? `${v}px` : 'auto')} />
       </Field>
-      <Field stacked label="Chất liệu popup" description="Liquid Glass: kính mờ có màu theo chủ đề. Kính trong: kính trắng trong suốt như logo “Kính trong”, nhìn xuyên thấy trang phía sau. Nền đặc: không trong suốt. Kính trong dễ đọc nhất trên trang sáng; trên trang tối nên chọn Màu popup: Tối.">
+      <Field stacked label="Chất liệu popup">
         <Segmented value={p.material} onChange={(v) => update({ popup: { material: v } })} options={[{ value: 'glass', label: 'Liquid Glass' }, { value: 'clear', label: 'Kính trong' }, { value: 'solid', label: 'Nền đặc' }]} />
       </Field>
       {p.material !== 'solid' && (
-        <Field label="Độ đục của kính" description="Kéo sang trái để popup trong hơn. 0 = tự động theo chất liệu (Liquid Glass 72%, Kính trong 12%).">
+        <Field label="Độ đục của kính" description="0 = tự động theo chất liệu.">
           <Slider value={p.glassAlpha} min={0} max={0.95} step={0.01} onChange={(v) => update({ popup: { glassAlpha: v === 0 ? 0 : Math.max(0.05, v) } })} format={(v) => (v ? `${Math.round(v * 100)}%` : 'tự động')} />
         </Field>
       )}
-      <Field label="Màu popup" description="Popup trên trang web. Sáng dễ đọc hơn trên trang manga.">
+      <Field label="Màu popup">
         <Segmented value={p.theme} onChange={(v) => update({ popup: { theme: v } })} options={[{ value: 'light', label: 'Sáng' }, { value: 'dark', label: 'Tối' }, { value: 'follow', label: 'Theo giao diện' }]} />
       </Field>
-      <Field stacked label="Màu nền popup" description="Chọn màu bất kỳ; màu chữ tự đổi sáng/tối để luôn dễ đọc. “Theo chủ đề” dùng màu của mục Màu popup.">
+      <Field stacked label="Màu nền popup">
         <ColorField value={p.background} onChange={(v) => update({ popup: { background: v } })} swatches={POPUP_COLORS} emptyLabel="Theo chủ đề" />
       </Field>
       <Field label="Vị trí ưu tiên">
@@ -428,18 +430,18 @@ function PopupSettings({ s, update }: { s: Settings; update: Update }) {
 function SidebarSettings({ s, update }: { s: Settings; update: Update }) {
   const b = s.sidebar;
   return (
-    <Page title="Sidebar" desc="Chrome Side Panel. Bấm biểu tượng LingoLens trên thanh công cụ để mở." onReset={() => update({ sidebar: DEFAULT_SETTINGS.sidebar })}>
+    <Page title="Sidebar" onReset={() => update({ sidebar: DEFAULT_SETTINGS.sidebar })}>
       <Toggle label="Bật Sidebar" description="Khi tắt, bấm biểu tượng tiện ích sẽ mở trang Cài đặt." checked={b.enabled} onChange={(v) => update({ sidebar: { enabled: v } })} />
-      <Field label="Màu Sidebar" description="“Theo giao diện” dùng chủ đề trong mục Giao diện.">
+      <Field label="Màu Sidebar">
         <Segmented value={b.theme} onChange={(v) => update({ sidebar: { theme: v } })} options={[{ value: 'follow', label: 'Theo giao diện' }, { value: 'light', label: 'Sáng' }, { value: 'dark', label: 'Tối' }]} />
       </Field>
-      <Field stacked label="Màu nền Sidebar" description="Chọn màu bất kỳ; màu chữ, thẻ và viền tự điều chỉnh để luôn dễ đọc.">
+      <Field stacked label="Màu nền Sidebar">
         <ColorField value={b.background} onChange={(v) => update({ sidebar: { background: v } })} swatches={SIDEBAR_COLORS} emptyLabel="Theo chủ đề" />
       </Field>
       <Field label="Trạng thái mặc định khi mở">
         <Segmented value={b.defaultState} onChange={(v) => update({ sidebar: { defaultState: v } })} options={[{ value: 'expanded', label: 'Đầy đủ' }, { value: 'compact', label: 'Thu gọn' }]} />
       </Field>
-      <Field label="Độ rộng nội dung" description="Chrome không cho tiện ích đặt độ rộng khung Side Panel; kéo mép panel để đổi kích thước khung. Tùy chọn này giới hạn độ rộng nội dung bên trong.">
+      <Field label="Độ rộng nội dung" description="Giới hạn độ rộng nội dung; kéo mép panel để đổi độ rộng khung.">
         <Segmented value={b.width} onChange={(v) => update({ sidebar: { width: v } })} options={[{ value: 'full', label: 'Toàn bộ' }, { value: 'comfortable', label: 'Vừa' }, { value: 'narrow', label: 'Hẹp' }]} />
       </Field>
       <Field label="Cỡ chữ" description="0 = theo mục Chữ.">
@@ -465,8 +467,8 @@ function SidebarSettings({ s, update }: { s: Settings; update: Update }) {
 function Typography({ s, update }: { s: Settings; update: Update }) {
   const t = s.typography;
   return (
-    <Page title="Chữ" desc="Áp dụng cho popup, sidebar và trang này." onReset={() => update({ typography: DEFAULT_SETTINGS.typography })}>
-      <Field label="Font chữ" description="Chỉ dùng font có sẵn trên máy (không tải font từ Internet).">
+    <Page title="Chữ" onReset={() => update({ typography: DEFAULT_SETTINGS.typography })}>
+      <Field label="Font chữ">
         <Select
           value={t.fontFamily}
           onChange={(v) => update({ typography: { fontFamily: v } })}
@@ -517,7 +519,7 @@ function DictionarySettings({ s, update }: { s: Settings; update: Update }) {
       {items.map(([k, label, desc]) => (
         <Toggle key={k} label={label} description={desc} checked={d[k]} onChange={(v) => update({ dictionary: { [k]: v } })} />
       ))}
-      <Field label="Tốc độ giọng đọc" description="Phát âm từ và đọc cả câu. 1× = bình thường.">
+      <Field label="Tốc độ giọng đọc">
         <Slider value={s.reading.speechRate} min={0.5} max={1.5} step={0.05} onChange={(v) => update({ reading: { speechRate: v } })} format={(v) => `${v.toFixed(2).replace(/0$/, '')}×`} />
       </Field>
     </Page>
@@ -543,20 +545,20 @@ function Reading({ s, update }: { s: Settings; update: Update }) {
         checked={!s.general.enabled}
         onChange={(v) => update({ general: { enabled: !v } })}
       />
-      <Toggle label="Click để tra từ" description="Click vào một từ tiếng Anh để tra. Không áp dụng cho liên kết, nút bấm và ô nhập liệu." checked={r.clickLookup} onChange={(v) => update({ reading: { clickLookup: v } })} />
-      <Field label="Phím kèm khi click" description="Yêu cầu giữ phím này khi click để tránh mở popup ngoài ý muốn.">
+      <Toggle label="Click để tra từ" checked={r.clickLookup} onChange={(v) => update({ reading: { clickLookup: v } })} />
+      <Field label="Phím kèm khi click">
         <Segmented value={r.clickModifier} onChange={(v) => update({ reading: { clickModifier: v } })} options={[{ value: 'none', label: 'Không' }, { value: 'alt', label: 'Alt' }, { value: 'ctrl', label: 'Ctrl' }, { value: 'shift', label: 'Shift' }]} />
       </Field>
-      <Toggle label="Bôi đen để tra" description="Bôi đen từ, câu hoặc đoạn văn để tra cứu." checked={r.selectLookup} onChange={(v) => update({ reading: { selectLookup: v } })} />
+      <Toggle label="Bôi đen để tra" checked={r.selectLookup} onChange={(v) => update({ reading: { selectLookup: v } })} />
       <Toggle label="Tự động mở popup khi bôi đen" description="Khi tắt, chỉ hiện một nút nhỏ cạnh vùng chọn; bấm nút để tra." checked={r.autoPopup} onChange={(v) => update({ reading: { autoPopup: v } })} />
-      <Toggle label="Tự nhận diện ngôn ngữ" description="Nhận diện cục bộ (chữ viết + từ phổ biến). Văn bản không phải tiếng Anh sẽ không bị dịch sai." checked={r.autoDetectLanguage} onChange={(v) => update({ reading: { autoDetectLanguage: v } })} />
+      <Toggle label="Tự nhận diện ngôn ngữ" description="Văn bản không phải tiếng Anh sẽ không bị dịch." checked={r.autoDetectLanguage} onChange={(v) => update({ reading: { autoDetectLanguage: v } })} />
       <Field
         label="Chế độ dịch"
-        description="Dịch máy: câu tự nhiên Anh → Việt bằng Google Dịch (web), văn bản được gửi tới Google để dịch; không cần khoá hay tài khoản. Nghĩa từ điển vẫn hiện bên dưới để đối chiếu. Chỉ từ điển: không dùng dịch máy, không gửi gì đi."
+        description="Dịch máy gửi câu đang tra tới Google Dịch. Chỉ từ điển: không gửi gì đi."
       >
         <Segmented value={r.translationMode} onChange={(v) => update({ reading: { translationMode: v } })} options={[{ value: 'machine', label: 'Dịch máy (Google Dịch)' }, { value: 'dictionary', label: 'Chỉ từ điển' }]} />
       </Field>
-      <Field label="Ngôn ngữ đích" description="Dữ liệu hiện có: tiếng Việt (bộ Starter + từ điển bạn nhập) và định nghĩa tiếng Anh.">
+      <Field label="Ngôn ngữ đích">
         <Segmented value={r.targetLanguage} onChange={(v) => update({ reading: { targetLanguage: v } })} options={[{ value: 'vi', label: 'Tiếng Việt' }, { value: 'en', label: 'English (định nghĩa)' }]} />
       </Field>
       <div className="py-2.5">
@@ -594,9 +596,9 @@ function Reading({ s, update }: { s: Settings; update: Update }) {
 function OcrSettings({ s, update }: { s: Settings; update: Update }) {
   const o = s.ocr;
   return (
-    <Page title="OCR" desc="Tesseract.js chạy cục bộ trong trình duyệt. Ảnh không được gửi đi đâu." onReset={() => update({ ocr: DEFAULT_SETTINGS.ocr })}>
+    <Page title="OCR" desc="Chạy trên máy, ảnh không được gửi đi." onReset={() => update({ ocr: DEFAULT_SETTINGS.ocr })}>
       <Toggle label="Bật OCR" checked={o.enabled} onChange={(v) => update({ ocr: { enabled: v } })} />
-      <Field label="Ngôn ngữ OCR" description="Chỉ tiếng Anh (chữ ngang) được đóng gói trong bản này.">
+      <Field label="Ngôn ngữ OCR">
         <Select value={o.language} onChange={(v) => update({ ocr: { language: v } })} options={OCR_LANGUAGES.filter((l) => l.bundled).map((l) => ({ value: l.code as 'eng', label: l.name }))} />
       </Field>
       <Field label="Cách kích hoạt">
@@ -606,19 +608,19 @@ function OcrSettings({ s, update }: { s: Settings; update: Update }) {
         <Select value={o.layout} onChange={(v) => update({ ocr: { layout: v } })} options={[{ value: 'sparse', label: 'Bong bóng thoại (sparse)' }, { value: 'auto', label: 'Tự động' }, { value: 'block', label: 'Một khối chữ' }]} />
       </Field>
       <Toggle label="Hiện khung vùng chữ (bounding boxes)" checked={o.showBoxes} onChange={(v) => update({ ocr: { showBoxes: v } })} />
-      <Field stacked label="Màu khung bong bóng" description="Khung nét đứt = độ tin cậy thấp; khung xanh lá = đã sửa.">
+      <Field stacked label="Màu khung bong bóng">
         <ColorField value={o.boxColor} onChange={(v) => update({ ocr: { boxColor: v } })} swatches={BOX_COLORS} />
       </Field>
-      <Field label="Ngưỡng tin cậy" description="Bỏ các từ có độ tin cậy thấp hơn ngưỡng (giảm nhiễu từ nền tram, hiệu ứng).">
+      <Field label="Ngưỡng tin cậy">
         <Slider value={o.confidenceThreshold} min={0} max={95} onChange={(v) => update({ ocr: { confidenceThreshold: v } })} format={(v) => `${v}%`} />
       </Field>
-      <Field label="Kích thước ảnh tối thiểu" description="Ảnh nhỏ hơn sẽ không hiện nút quét.">
+      <Field label="Kích thước ảnh tối thiểu">
         <Slider value={o.minImageSize} min={80} max={1200} step={10} onChange={(v) => update({ ocr: { minImageSize: v } })} format={(v) => `${v}px`} />
       </Field>
-      <Toggle label="Tự động lưu cache kết quả" description="Không quét lại ảnh đã quét (cache theo URL ảnh hoặc dấu vân tay điểm ảnh)." checked={o.autoCache} onChange={(v) => update({ ocr: { autoCache: v } })} />
+      <Toggle label="Tự động lưu cache kết quả" checked={o.autoCache} onChange={(v) => update({ ocr: { autoCache: v } })} />
       <div className="py-3">
         <Notice title="Giới hạn">
-          OCR không chính xác tuyệt đối: chữ viết tay, chữ nghiêng/cong, hiệu ứng âm thanh và chữ dọc thường nhận sai. Với ảnh tải chéo nguồn bị chặn, LingoLens chụp phần đang hiển thị nên chỉ quét được phần ảnh trên màn hình.
+          Chữ viết tay, chữ nghiêng/cong, hiệu ứng âm thanh và chữ dọc thường nhận sai.
         </Notice>
       </div>
     </Page>
@@ -684,7 +686,7 @@ function DataSettings({ reset }: { reset: () => Promise<void> }) {
 
   return (
     <div className="space-y-6">
-      <Page title="Nguồn dữ liệu từ điển" desc="Tất cả dữ liệu nằm trong gói tiện ích hoặc IndexedDB trên máy này.">
+      <Page title="Nguồn dữ liệu từ điển">
         {stats?.sources.map((x) => (
           <Field key={x.id} label={x.name} description={x.license}>
             <div className="flex items-center gap-2">
@@ -701,7 +703,7 @@ function DataSettings({ reset }: { reset: () => Promise<void> }) {
       </Page>
 
       <Page title="Nhập từ điển (JSON / CSV)" desc="CSV cần dòng tiêu đề: word, pos, vi, en, ipa, example, synonyms, antonyms, tags, note. JSON: mảng các object cùng tên trường.">
-        <Field label="Tên bộ dữ liệu" description="Nhập lại cùng tên sẽ thay thế bộ cũ.">
+        <Field label="Tên bộ dữ liệu">
           <input value={name} onChange={(e) => setName(e.target.value.slice(0, 60))} className="ml-focus h-8 w-56 rounded-lg border border-border bg-elevated px-2.5 text-[13px] text-text" />
         </Field>
         <div className="flex flex-wrap items-center gap-2 py-3">
@@ -749,7 +751,7 @@ function DataSettings({ reset }: { reset: () => Promise<void> }) {
       </Page>
 
       <Page title="Cache & bộ nhớ">
-        <Field label="Cache OCR" description="Kết quả OCR đã lưu (chỉ văn bản + tọa độ, không lưu ảnh).">
+        <Field label="Cache OCR">
           <div className="flex items-center gap-2">
             <span className="font-mono text-[12px] text-muted">
               {ocrStats ? `${ocrStats.entries} mục · ${(ocrStats.bytes / 1024).toFixed(0)} KB` : '—'}
@@ -759,7 +761,7 @@ function DataSettings({ reset }: { reset: () => Promise<void> }) {
             </Button>
           </div>
         </Field>
-        <Field label="Đặt lại toàn bộ cài đặt" description="Không ảnh hưởng sổ từ vựng và từ điển đã nhập.">
+        <Field label="Đặt lại toàn bộ cài đặt">
           <Button
             size="sm"
             variant="danger"
@@ -781,12 +783,11 @@ function About() {
     <Page title="Giới thiệu & quyền riêng tư">
       <div className="space-y-3 py-4 text-[13px] text-muted">
         <p>
-          <b className="text-text">LingoLens {chrome.runtime.getManifest().version}</b> – trợ lý đọc tiếng Anh hoạt động cục bộ (local-first), Dictionary Mode, không dùng AI hay API trả phí.
+          <b className="text-text">LingoLens {chrome.runtime.getManifest().version}</b> – trợ lý đọc tiếng Anh: từ điển, OCR và phân tích ngữ pháp chạy trên máy; dịch câu qua Google Dịch (có thể tắt).
         </p>
         <ul className="list-disc space-y-1 pl-5">
-          <li>Không gửi nội dung truyện, ảnh hay từ bạn tra tới bất kỳ máy chủ nào.</li>
-          <li>Không có tracking, analytics hay tài khoản.</li>
-          <li>OCR (Tesseract.js), từ điển và phân tích ngữ pháp chạy hoàn toàn trên máy.</li>
+          <li>Ảnh không bao giờ được gửi đi. Văn bản chỉ được gửi tới Google Dịch khi bạn bật “Dịch máy”.</li>
+          <li>Không có tracking, analytics hay tài khoản. Đồng bộ sổ từ (nếu bật) dùng mã hóa đầu cuối, máy chủ chỉ giữ dữ liệu đã mã hóa.</li>
           <li>Dữ liệu lưu cục bộ: cài đặt, sổ từ, cache OCR (chrome.storage.local) và từ điển nhập (IndexedDB).</li>
         </ul>
         <p className="text-text">Giấy phép dữ liệu & thư viện:</p>

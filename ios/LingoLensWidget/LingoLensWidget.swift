@@ -92,7 +92,7 @@ enum WidgetMemory {
     }
 }
 
-/// The last list read from GitHub, kept for when the phone is offline.
+/// The last list read from the sync relay, kept for when the phone is offline.
 enum WidgetCache {
     private static var url: URL? {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("widget-cloud-words.json")
@@ -134,7 +134,7 @@ struct Provider: AppIntentTimelineProvider {
         return makeEntries(words: loaded.words, note: loaded.note, shift: shift(configuration), from: Date(), count: 1, theme: resolveTheme(configuration, loaded.theme), sequential: sequential(configuration, loaded.order), stepMinutes: stepMinutes(configuration, loaded.interval)).first ?? placeholder(in: context)
     }
 
-    /// 24 entries, one per hour: the word changes every hour even if iOS does not refresh the widget in between. With the GitHub sync the
+    /// 24 entries, one per hour: the word changes every hour even if iOS does not refresh the widget in between. With the sync the
     /// list is read again every few hours (and at once when the app saves a word and asks for a reload).
     func timeline(for configuration: WordConfigIntent, in context: Context) async -> Timeline<WordEntry> {
         // WidgetKit draws EVERY entry of a new timeline before showing it, so a long timeline slows the redraw after a button press:
@@ -156,7 +156,7 @@ struct Provider: AppIntentTimelineProvider {
             if let next = tail.first { tail[0] = WordEntry(date: now.addingTimeInterval(step), word: next.word, note: next.note, theme: next.theme) }
             entries = [WordEntry(date: now, word: pin, note: "", theme: entries[0].theme)] + tail
         }
-        // with the GitHub sync the list is read again every hour (and at once when the app saves a word)
+        // with the sync the list is read again every hour (and at once when the app saves a word)
         let policy: TimelineReloadPolicy = loaded.cloud && !tapped ? .after(Date().addingTimeInterval(3600)) : .atEnd
         return Timeline(entries: entries, policy: policy)
     }
@@ -180,7 +180,7 @@ struct Provider: AppIntentTimelineProvider {
 
     private func shift(_ configuration: WordConfigIntent) -> Int { WordSkip.value + configuration.offset }
 
-    /// Where the words come from: 1) the App Group file, 2) the encrypted list on GitHub (sync code), 3) the pasted list.
+    /// Where the words come from: 1) the App Group file, 2) the encrypted list on the sync relay (sync code), 3) the pasted list.
     private func loadWords(for configuration: WordConfigIntent) async -> (words: [WidgetWord], note: String, cloud: Bool, order: String?, theme: String?, interval: Int?) {
         // Fast path right after a button press: nothing but the saved copy of the list (no App Group lookup, no network), so the next
         // word appears as soon as the system lets the widget redraw.
@@ -206,7 +206,7 @@ struct Provider: AppIntentTimelineProvider {
                 if !snap.words.isEmpty { return (snap.words, "", true, snap.order, snap.theme, snap.interval) }
             } catch {
                 if let cached = WidgetCache.load(), !cached.words.isEmpty { return (cached.words, "", true, cached.order, cached.theme, cached.interval) }
-                note = (error as? WidgetCloudError)?.description ?? "Không tải được từ GitHub."
+                note = (error as? WidgetCloudError)?.description ?? "Không tải được từ máy chủ đồng bộ."
             }
         } else if !code.isEmpty {
             note = "Mã đồng bộ không đúng. Chép lại từ LingoLens → Trang chủ → Widget từ vựng."

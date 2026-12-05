@@ -13,8 +13,7 @@ import WebKit
 ///   {cmd: "openReader", url?}           → opens the Web Reader (WebReader/) above the app
 ///   {cmd: "widgetSync", words}           → writes the saved words for the home-screen widget
 ///   {cmd: "widgetStatus"}               → {ok, group, count, text, cloud, repo?, code?, last?}: how the widget gets its data
-///   {cmd: "githubStart"} → {userCode, verifyUrl, deviceCode, interval, expiresIn}; {cmd: "githubPoll", deviceCode} → {status: pending|ok}
-///   {cmd: "widgetConfigure", repo, token} / {cmd: "widgetDisconnect"} → the encrypted GitHub sync
+///   {cmd: "widgetRelay", code} / {cmd: "widgetDisconnect"} → joins / leaves the notebook sync (sync code, no login)
 struct WebContainer: UIViewRepresentable {
     /// Behind the page while it loads: the colour of the theme the app had last time (sent by the page as `appTheme`), dark the very first time.
     static var background: UIColor {
@@ -147,45 +146,12 @@ struct WebContainer: UIViewRepresentable {
                 WidgetSync.writeSerial(words: body["words"] as? [[String: Any]] ?? [], order: body["order"] as? String, theme: body["theme"] as? String, interval: body["interval"] as? Int) { replyHandler($0, nil) }
             case "widgetStatus":
                 WidgetSync.statusAsync { replyHandler($0, nil) }
-            case "githubStart":
-                // sign in with GitHub, step 1: a short code for github.com/login/device
-                Task {
-                    do {
-                        let info = try await GitHubLogin.start()
-                        DispatchQueue.main.async { replyHandler(info, nil) }
-                    } catch {
-                        DispatchQueue.main.async { replyHandler(nil, "\(error)") }
-                    }
-                }
-            case "githubPoll":
-                // step 2 (repeated): pending, or done = token kept in the Keychain, repository created, sync connected
-                let deviceCode = body["deviceCode"] as? String ?? ""
-                Task {
-                    do {
-                        guard let token = try await GitHubLogin.poll(deviceCode: deviceCode) else {
-                            DispatchQueue.main.async { replyHandler(["status": "pending"], nil) }
-                            return
-                        }
-                        let repo = try await GitHubLogin.prepareRepository(token: token)
-                        if let problem = WidgetSync.configure(repo: repo, token: token) { throw GitHubLogin.Failure(description: problem) }
-                        DispatchQueue.main.async { replyHandler(["status": "ok"], nil) }
-                    } catch {
-                        DispatchQueue.main.async { replyHandler(nil, "\(error)") }
-                    }
-                }
-            case "widgetConfigure":
-                // connect the encrypted GitHub sync (repository + token; the token goes to the Keychain and is never sent back)
-                if let error = WidgetSync.configure(repo: body["repo"] as? String ?? "", token: body["token"] as? String ?? "") {
-                    replyHandler(nil, error)
-                } else {
-                    replyHandler(WidgetSync.status(), nil)
-                }
             case "widgetRelay":
                 // the notebook sync code (Cloudflare relay, no login): the widget reads and the app writes the same relay; null = sync switched off
                 if let text = body["code"] as? String, !text.isEmpty {
                     if let error = WidgetSync.configureRelay(code: text) { replyHandler(nil, error) } else { replyHandler(true, nil) }
                 } else {
-                    if WidgetSync.code?.relay == true { WidgetSync.disconnect() }
+                    if WidgetSync.code != nil { WidgetSync.disconnect() }
                     replyHandler(true, nil)
                 }
             case "widgetDisconnect":
